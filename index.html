@@ -60,9 +60,12 @@
   </section></div>
 
   <div class="modal-backdrop" id="targetModal" role="dialog" aria-modal="true" aria-labelledby="targetTitle"><section class="sheet"><div class="sheet-head"><h3 id="targetTitle">Target harian</h3><button class="close" data-close="targetModal" aria-label="Tutup">×</button></div>
+    <div class="two"><div class="field"><label for="profileWeight">Berat badan (kg)</label><input id="profileWeight" type="number" min="30" max="300"></div><div class="field"><label for="profileHeight">Tinggi badan (cm)</label><input id="profileHeight" type="number" min="100" max="230"></div></div>
+    <div class="two"><div class="field"><label for="profileAge">Umur (tahun)</label><input id="profileAge" type="number" min="15" max="100"></div><div class="field"><label for="profileActivity">Aktivitas</label><select id="profileActivity"><option value="sedentary">Sedentary</option><option value="light">Ringan (1–3x/minggu)</option><option value="moderate">Sedang (3–5x/minggu)</option><option value="high">Tinggi (6–7x/minggu)</option></select></div></div>
+    <button class="secondary" id="calculateTargets">Hitung target otomatis · Recomp</button>
     <div class="two"><div class="field"><label for="targetKcal">Kalori (kkal)</label><input id="targetKcal" type="number" min="500" max="6000"></div><div class="field"><label for="targetProtein">Protein (g)</label><input id="targetProtein" type="number" min="10" max="400"></div></div>
     <div class="two"><div class="field"><label for="targetCarb">Karbohidrat (g)</label><input id="targetCarb" type="number" min="10" max="700"></div><div class="field"><label for="targetFat">Lemak (g)</label><input id="targetFat" type="number" min="10" max="250"></div></div>
-    <button class="primary" id="saveTargets">Simpan target</button><p class="hint">Angka awal hanya contoh. Sesuaikan dengan kebutuhan dan tujuan lu.</p>
+    <button class="primary" id="saveTargets">Simpan profil & target</button><p class="hint">Perhitungan memakai rumus Mifflin-St Jeor dan estimasi aktivitas. Target recomp bisa disesuaikan berdasarkan perubahan berat dan performa latihan.</p>
   </section></div>
 
   <div class="modal-backdrop" id="scanModal" role="dialog" aria-modal="true" aria-labelledby="scanTitle"><section class="sheet"><div class="sheet-head"><h3 id="scanTitle">Foto makanan</h3><button class="close" data-close="scanModal" aria-label="Tutup">×</button></div>
@@ -80,10 +83,10 @@
     const $=id=>document.getElementById(id);
     const today=new Date();
     $('todayLabel').textContent=new Intl.DateTimeFormat('id-ID',{weekday:'short',day:'numeric',month:'short'}).format(today);
-    const defaults={targets:{kcal:2000,protein:120,carb:250,fat:65},meals:[]};
+    const defaults={profile:{weight:80,height:177,age:20,sex:'male',activity:'sedentary',goal:'recomp'},targets:{kcal:2100,protein:160,carb:219,fat:65},meals:[]};
     let state;
     try{state=JSON.parse(localStorage.getItem('nutrilog-v1'))||defaults}catch{state=defaults}
-    if(!state.targets)state.targets=defaults.targets;if(!Array.isArray(state.meals))state.meals=[];
+    if(!state.targets)state.targets=defaults.targets;if(!state.profile){state.profile={...defaults.profile};state.targets={...defaults.targets};}else state.profile={...defaults.profile,...state.profile};if(!Array.isArray(state.meals))state.meals=[];
     const num=(v)=>Math.max(0,Number(v)||0);const fmt=n=>Math.round(n).toLocaleString('id-ID');
     function save(){localStorage.setItem('nutrilog-v1',JSON.stringify(state));render()}
     function totals(){return state.meals.reduce((a,m)=>({kcal:a.kcal+num(m.kcal),protein:a.protein+num(m.protein),carb:a.carb+num(m.carb),fat:a.fat+num(m.fat)}),{kcal:0,protein:0,carb:0,fat:0})}
@@ -94,8 +97,10 @@
     function escapeHtml(s){return String(s||'').replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]))}
     function open(id){$(id).classList.add('open')}function close(id){$(id).classList.remove('open')}
     function toast(s){$('toast').textContent=s;$('toast').classList.add('show');setTimeout(()=>$('toast').classList.remove('show'),2100)}
-    $('editTarget').onclick=()=>{for(const [k,v] of Object.entries(state.targets))$('target'+k[0].toUpperCase()+k.slice(1)).value=v;open('targetModal')};
-    $('saveTargets').onclick=()=>{state.targets={kcal:num($('targetKcal').value)||2000,protein:num($('targetProtein').value)||120,carb:num($('targetCarb').value)||250,fat:num($('targetFat').value)||65};save();close('targetModal');toast('Target harian diperbarui')};
+    function calculateProfileTargets(){const p=state.profile;const weight=num($('profileWeight').value),height=num($('profileHeight').value),age=num($('profileAge').value),activity=$('profileActivity').value;if(weight<30||height<100||age<15){toast('Periksa kembali data berat, tinggi, dan umur');return}const bmr=10*weight+6.25*height-5*age+5;const factors={sedentary:1.2,light:1.375,moderate:1.55,high:1.725};const tdee=bmr*(factors[activity]||1.2);const kcal=Math.round((tdee-50)/50)*50;const protein=Math.round(weight*2);const fat=Math.round(weight*.8);const carb=Math.round((kcal-protein*4-fat*9)/4);$('targetKcal').value=kcal;$('targetProtein').value=protein;$('targetFat').value=fat;$('targetCarb').value=carb;toast('Target recomp berhasil dihitung')};
+    $('editTarget').onclick=()=>{for(const [k,v] of Object.entries(state.targets))$('target'+k[0].toUpperCase()+k.slice(1)).value=v;$('profileWeight').value=state.profile.weight;$('profileHeight').value=state.profile.height;$('profileAge').value=state.profile.age;$('profileActivity').value=state.profile.activity;open('targetModal')};
+    $('calculateTargets').onclick=calculateProfileTargets;
+    $('saveTargets').onclick=()=>{state.profile={weight:num($('profileWeight').value),height:num($('profileHeight').value),age:num($('profileAge').value),sex:'male',activity:$('profileActivity').value,goal:'recomp'};state.targets={kcal:num($('targetKcal').value)||2100,protein:num($('targetProtein').value)||160,carb:num($('targetCarb').value)||219,fat:num($('targetFat').value)||65};save();close('targetModal');toast('Profil & target harian tersimpan')};
     function resetFood(){['foodName','foodKcal','foodProtein','foodCarb','foodFat','mealType'].forEach(id=>$(id).value='')}
     $('addManual').onclick=()=>{resetFood();open('foodModal')};
     $('saveFood').onclick=()=>{const name=$('foodName').value.trim();if(!name){toast('Isi nama makanan dulu');$('foodName').focus();return}const meal={name,kcal:num($('foodKcal').value),protein:num($('foodProtein').value),carb:num($('foodCarb').value),fat:num($('foodFat').value),type:$('mealType').value.trim()||'Makanan',date:new Date().toISOString()};state.meals.unshift(meal);save();close('foodModal');toast('Makanan berhasil dicatat')};
