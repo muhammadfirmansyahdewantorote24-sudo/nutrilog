@@ -89,10 +89,13 @@
     if(!state.targets)state.targets=defaults.targets;if(!state.profile){state.profile={...defaults.profile};state.targets={...defaults.targets};}else state.profile={...defaults.profile,...state.profile};if(!Array.isArray(state.meals))state.meals=[];
     const num=(v)=>Math.max(0,Number(v)||0);const fmt=n=>Math.round(n).toLocaleString('id-ID');
     function save(){localStorage.setItem('nutrilog-v1',JSON.stringify(state));render()}
-    function totals(){return state.meals.reduce((a,m)=>({kcal:a.kcal+num(m.kcal),protein:a.protein+num(m.protein),carb:a.carb+num(m.carb),fat:a.fat+num(m.fat)}),{kcal:0,protein:0,carb:0,fat:0})}
+    function localDayKey(date=new Date()){const y=date.getFullYear(),m=String(date.getMonth()+1).padStart(2,'0'),d=String(date.getDate()).padStart(2,'0');return y+'-'+m+'-'+d}
+    function mealDay(m){if(m.day)return m.day;if(m.date){const d=new Date(m.date);if(!Number.isNaN(d.getTime()))return localDayKey(d)}return localDayKey()}
+    function todayMeals(){const day=localDayKey();return state.meals.filter(m=>mealDay(m)===day)}
+    function totals(){return todayMeals().reduce((a,m)=>({kcal:a.kcal+num(m.kcal),protein:a.protein+num(m.protein),carb:a.carb+num(m.carb),fat:a.fat+num(m.fat)}),{kcal:0,protein:0,carb:0,fat:0})}
     function render(){const t=totals(),g=state.targets,remaining=Math.max(0,g.kcal-t.kcal),pct=Math.min(100,g.kcal?100*t.kcal/g.kcal:0);$('remaining').textContent=fmt(remaining);$('eaten').textContent=fmt(t.kcal)+' kkal';$('targetDisplay').textContent=fmt(g.kcal)+' kkal';$('remainingLine').textContent=fmt(remaining)+' kkal';$('calFill').style.width=pct+'%';$('gaugeArc').setAttribute('stroke-dasharray',pct+' 100');$('proteinValue').textContent=fmt(t.protein)+' g';$('carbValue').textContent=fmt(t.carb)+' g';$('fatValue').textContent=fmt(t.fat)+' g';$('proteinTarget').textContent='Target '+fmt(g.protein)+' g';$('carbTarget').textContent='Target '+fmt(g.carb)+' g';$('fatTarget').textContent='Target '+fmt(g.fat)+' g';
-      const list=$('mealList');if(!state.meals.length){list.innerHTML='<div class="empty"><strong>Belum ada makanan tercatat</strong>Foto makanan atau tambahkan data secara manual untuk mulai mengisi jurnal.</div>';return}
-      list.innerHTML=state.meals.map((m,i)=>`<article class="meal"><div class="meal-thumb" aria-hidden="true">${(m.name||'M').trim().charAt(0).toUpperCase()}</div><div class="meal-info"><div class="meal-name">${escapeHtml(m.name)}</div><div class="meal-meta">${escapeHtml(m.type||'Makanan')} · ${fmt(m.protein)} g protein</div></div><div class="meal-kcal">${fmt(m.kcal)} kkal</div><button class="text-btn" data-delete="${i}" aria-label="Hapus ${escapeHtml(m.name)}">×</button></article>`).join('');
+      const list=$('mealList'),meals=todayMeals();if(!meals.length){list.innerHTML='<div class="empty"><strong>Belum ada makanan tercatat hari ini</strong>Catatan hari sebelumnya tetap tersimpan di perangkat lu.</div>';return}
+      list.innerHTML=meals.map((m,i)=>`<article class="meal"><div class="meal-thumb" aria-hidden="true">${(m.name||'M').trim().charAt(0).toUpperCase()}</div><div class="meal-info"><div class="meal-name">${escapeHtml(m.name)}</div><div class="meal-meta">${escapeHtml(m.type||'Makanan')} · ${fmt(m.protein)} g protein</div></div><div class="meal-kcal">${fmt(m.kcal)} kkal</div><button class="text-btn" data-delete="${i}" aria-label="Hapus ${escapeHtml(m.name)}">×</button></article>`).join('');
     }
     function escapeHtml(s){return String(s||'').replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]))}
     function open(id){$(id).classList.add('open')}function close(id){$(id).classList.remove('open')}
@@ -103,8 +106,8 @@
     $('saveTargets').onclick=()=>{state.profile={weight:num($('profileWeight').value),height:num($('profileHeight').value),age:num($('profileAge').value),sex:'male',activity:$('profileActivity').value,goal:'recomp'};state.targets={kcal:num($('targetKcal').value)||2100,protein:num($('targetProtein').value)||160,carb:num($('targetCarb').value)||219,fat:num($('targetFat').value)||65};save();close('targetModal');toast('Profil & target harian tersimpan')};
     function resetFood(){['foodName','foodKcal','foodProtein','foodCarb','foodFat','mealType'].forEach(id=>$(id).value='')}
     $('addManual').onclick=()=>{resetFood();open('foodModal')};
-    $('saveFood').onclick=()=>{const name=$('foodName').value.trim();if(!name){toast('Isi nama makanan dulu');$('foodName').focus();return}const meal={name,kcal:num($('foodKcal').value),protein:num($('foodProtein').value),carb:num($('foodCarb').value),fat:num($('foodFat').value),type:$('mealType').value.trim()||'Makanan',date:new Date().toISOString()};state.meals.unshift(meal);save();close('foodModal');toast('Makanan berhasil dicatat')};
-    $('mealList').addEventListener('click',e=>{const b=e.target.closest('[data-delete]');if(!b)return;const i=Number(b.dataset.delete);state.meals.splice(i,1);save();toast('Catatan dihapus')});
+    $('saveFood').onclick=()=>{const name=$('foodName').value.trim();if(!name){toast('Isi nama makanan dulu');$('foodName').focus();return}const meal={name,kcal:num($('foodKcal').value),protein:num($('foodProtein').value),carb:num($('foodCarb').value),fat:num($('foodFat').value),type:$('mealType').value.trim()||'Makanan',date:new Date().toISOString(),day:localDayKey()};state.meals.unshift(meal);save();close('foodModal');toast('Makanan berhasil dicatat')};
+    $('mealList').addEventListener('click',e=>{const b=e.target.closest('[data-delete]');if(!b)return;const visible=todayMeals(),m=visible[Number(b.dataset.delete)];if(!m)return;const i=state.meals.indexOf(m);if(i<0)return;state.meals.splice(i,1);save();toast('Catatan dihapus')});
     let selectedPhoto=null, analyzedItems=[], foodClassifier=null, modelLoading=null;
     const FOOD_MODEL='onnx-community/swin-finetuned-food101-ONNX';
     $('scanButton').onclick=()=>open('scanModal');$('takePhoto').onclick=()=>$('photoInput').click();$('choosePhoto').onclick=()=>$('photoInput').click();
@@ -148,6 +151,11 @@
     document.querySelectorAll('[data-close]').forEach(b=>b.onclick=()=>close(b.dataset.close));document.querySelectorAll('.modal-backdrop').forEach(m=>m.addEventListener('click',e=>{if(e.target===m)close(m.id)}));document.addEventListener('keydown',e=>{if(e.key==='Escape')document.querySelectorAll('.modal-backdrop.open').forEach(m=>close(m.id))});
     if('serviceWorker' in navigator && location.protocol.startsWith('http'))navigator.serviceWorker.register('./sw.js').catch(()=>{});
     render();
+    let scheduledDay=localDayKey();
+    function refreshForNewDay(){const nowDay=localDayKey();if(nowDay!==scheduledDay){scheduledDay=nowDay;$('todayLabel').textContent=new Intl.DateTimeFormat('id-ID',{weekday:'short',day:'numeric',month:'short'}).format(new Date());render();toast('Hari baru dimulai. Tracking kalori direset ke 0.')}const now=new Date(),next=new Date(now.getFullYear(),now.getMonth(),now.getDate()+1,0,0,1);setTimeout(refreshForNewDay,Math.max(1000,next-now));}
+    refreshForNewDay();
+    document.addEventListener('visibilitychange',()=>{if(!document.hidden)refreshForNewDay()});
+    window.addEventListener('pageshow',refreshForNewDay);
   </script>
 </body>
 </html>
